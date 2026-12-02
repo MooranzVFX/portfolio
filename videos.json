@@ -5,4 +5,10 @@
     "title": { "es": "VFX Cara de Terror", "en": "VFX Horror face" },
     "desc": { "es": "Rodado en casa con ayuda de mi hermana.", "en": "Shot at home with my sister's help." }
   }
+   {
+    "url": "https://youtu.be/E0xff4wRiw8?si=NqEUriFd99Y9OmFA",
+    "position": 3,
+    "title": { "es": "Zoom por el espacio", "en": "Planet Zoom" },
+    "desc": { "es": "Creado 100% por mi en blender.", "en": "Create 100% of me in blender" }
+  }
 ]
