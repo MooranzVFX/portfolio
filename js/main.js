@@ -47,7 +47,7 @@ const MOTION = {
 const I18N = {
   es: {
     menu: 'Menú', close: 'Cerrar', nav_home: 'Inicio', nav_gallery: 'Galería', nav_about: 'Sobre mí', nav_contact: 'Contacto',
-    hero_kicker: 'Fotografía y vídeo', hero_tag: 'Luz, neón y silencio: retratos y escenas urbanas capturadas de noche.',
+    hero_kicker: 'Fotografía y vídeo', hero_tag: 'Artista 3D y VFX junior y un poco de todo',
     cta_gallery: 'Ver galería', cta_contact: 'Contactar', chip1: 'Impresión 3D', chip2: 'Producción y postproducción', chip3: 'Suite Adobe', chip4: 'Blender', chip5: 'Maya', chip6: 'VFX', chip7: 'Motion graphics', chip8: 'Fotografía y vídeo',
     gallery_title: 'Galería', about_title: 'Sobre mí',
     about_text: 'Soy Álvaro Mora, fotógrafo y videógrafo. Trabajo con luz artificial, color y contraste para contar historias urbanas y retratos con carácter. Si tienes un proyecto en mente, escríbeme.',
@@ -55,7 +55,7 @@ const I18N = {
   },
   en: {
     menu: 'Menu', close: 'Close', nav_home: 'Home', nav_gallery: 'Gallery', nav_about: 'About', nav_contact: 'Contact',
-    hero_kicker: 'Photography & video', hero_tag: 'Light, neon and silence: portraits and urban scenes captured at night.',
+    hero_kicker: 'Photography & video', hero_tag: 'Junior 3D & VFX artist and a bit of everything',
     cta_gallery: 'View gallery', cta_contact: 'Get in touch', chip1: '3D Printing', chip2: 'Production & Post-Production', chip3: 'Adobe Suite', chip4: 'Blender', chip5: 'Maya', chip6: 'VFX', chip7: 'Motion Graphics', chip8: 'Photography & Video',
     gallery_title: 'Gallery', about_title: 'About me',
     about_text: "I'm Álvaro Mora, a photographer and videographer. I work with artificial light, colour and contrast to tell urban stories and portraits with character. Got a project in mind? Write to me.",
