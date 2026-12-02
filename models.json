@@ -1,0 +1,7 @@
+[
+  {
+    "src": "https://modelviewer.dev/shared-assets/models/Astronaut.glb",
+    "title": { "es": "Astronauta (demo)", "en": "Astronaut (demo)" },
+    "desc": { "es": "Arrastra para rotar · rueda o pellizco para hacer zoom", "en": "Drag to rotate · scroll or pinch to zoom" }
+  }
+]

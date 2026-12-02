@@ -9,11 +9,14 @@ const CONFIG = {
   TAG: 'portfolio',              // ← etiqueta de las imágenes en Cloudinary
   NAME: 'Álvaro Mora',           // ← tu nombre / marca
   VIDEOS_JSON: 'videos.json',    // ← lista de vídeos de YouTube
+  MODELS_JSON: 'models.json',    // ← lista de modelos 3D (.glb) para el visor 3D
+  MODEL_VIEWER_URL: 'https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js', // se carga solo al abrir el primer modelo
   ABOUT_PHOTO: 'img/alvaro.png', // ← foto de "Sobre mí" (ruta local o URL de Cloudinary)
   CATEGORIES: [                  // ← filtros: id "all" muestra todo; "images" y "videos" filtran por tipo
     { id: 'all',    label: { es: 'Todo',     en: 'All' } },
     { id: 'images', label: { es: 'Imágenes', en: 'Images' } },
-    { id: 'videos', label: { es: 'Vídeos',   en: 'Videos' } }
+    { id: 'videos', label: { es: 'Vídeos',   en: 'Videos' } },
+    { id: 'models', label: { es: '3D',       en: '3D' } }
   ],
   CONTACT: {                     // ← tus enlaces de contacto
     instagram: 'https://instagram.com/mooranz_',
@@ -47,7 +50,7 @@ const I18N = {
     cta_gallery: 'Ver galería', cta_contact: 'Contactar', chip1: 'Impresión 3D', chip2: 'Producción y postproducción', chip3: 'Suite Adobe', chip4: 'Blender', chip5: 'Maya', chip6: 'VFX', chip7: 'Motion graphics', chip8: 'Fotografía y vídeo',
     gallery_title: 'Galería', about_title: 'Sobre mí',
     about_text: 'Soy Álvaro Mora, fotógrafo y videógrafo. Trabajo con luz artificial, color y contraste para contar historias urbanas y retratos con carácter. Si tienes un proyecto en mente, escríbeme.',
-    contact_title: 'Hablemos', phone: 'Teléfono', empty: 'No hay elementos en esta categoría todavía.', video: 'Vídeo', loading: 'Cargando galería…', error: 'No se pudo cargar la galería. Revisa el cloud name y que el listado por etiqueta esté activado.'
+    contact_title: 'Hablemos', phone: 'Teléfono', empty: 'No hay elementos en esta categoría todavía.', video: 'Vídeo', loading: 'Cargando galería…', error3d: 'No se pudo cargar el visor 3D.', error: 'No se pudo cargar la galería. Revisa el cloud name y que el listado por etiqueta esté activado.'
   },
   en: {
     menu: 'Menu', close: 'Close', nav_home: 'Home', nav_gallery: 'Gallery', nav_about: 'About', nav_contact: 'Contact',
@@ -55,7 +58,7 @@ const I18N = {
     cta_gallery: 'View gallery', cta_contact: 'Get in touch', chip1: '3D Printing', chip2: 'Production & Post-Production', chip3: 'Adobe Suite', chip4: 'Blender', chip5: 'Maya', chip6: 'VFX', chip7: 'Motion Graphics', chip8: 'Photography & Video',
     gallery_title: 'Gallery', about_title: 'About me',
     about_text: "I'm Álvaro Mora, a photographer and videographer. I work with artificial light, colour and contrast to tell urban stories and portraits with character. Got a project in mind? Write to me.",
-    contact_title: "Let's talk", phone: 'Phone', empty: 'Nothing in this category yet.', video: 'Video', loading: 'Loading gallery…', error: 'The gallery could not be loaded. Check the cloud name and that tag listing is enabled.'
+    contact_title: "Let's talk", phone: 'Phone', empty: 'Nothing in this category yet.', video: 'Video', loading: 'Loading gallery…', error3d: 'The 3D viewer could not be loaded.', error: 'The gallery could not be loaded. Check the cloud name and that tag listing is enabled.'
   }
 };
 
@@ -129,6 +132,17 @@ async function loadVideos() {
   } catch (err) { return []; }
 }
 
+// Modelos 3D: models.json = [{ "src": "models/casco.glb", "poster": "img/casco.jpg", "title": {...}, "desc": {...} }]
+async function loadModels() {
+  try {
+    const list = await (await fetch(CONFIG.MODELS_JSON)).json();
+    return list.filter(e => e && e.src).map((e, n) => ({
+      type: 'model', cat: 'models', w: e.w || 4, h: e.h || 3, id: 'model-' + n, src: e.src, poster: e.poster || '', ar: !!e.ar, pos: e.position,
+      title: e.title || { es: 'Modelo 3D', en: '3D model' }, desc: e.desc || '',
+      thumb: () => e.poster || '' }));
+  } catch (err) { return []; }
+}
+
 /* ---------- 6. GALERÍA BENTO ---------- */
 const bento = $('#bento');
 
@@ -142,8 +156,9 @@ function renderGallery() {
   $('#empty').textContent = T('empty');
   bento.innerHTML = shown.map((it, n) => {
     const src = it.thumb(1200);
+    const media = src ? `<img src="${src}" alt="${tr(it.title)}" loading="lazy" decoding="async">` : '<div class="ph3d" aria-hidden="true"><span>3D</span></div>';
     return `<figure class="item" data-i="${n}" tabindex="0" role="button" aria-label="${tr(it.title)}">
-      <div class="tile"><img src="${src}" alt="${tr(it.title)}" loading="lazy" decoding="async">${it.type === 'video' ? '<span class="play"><svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></span>' : ''}${it.type === 'ba' ? '<span class="badge">⟷</span>' : ''}</div></figure>`;
+      <div class="tile">${media}${it.type === 'model' ? '<span class="badge badge3d">3D</span>' : ''}${it.type === 'video' ? '<span class="play"><svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></span>' : ''}${it.type === 'ba' ? '<span class="badge">⟷</span>' : ''}</div></figure>`;
   }).join('');
   layout();
   revealTiles();
@@ -198,6 +213,22 @@ function showLB() {
     d.className = 'lb-video';
     d.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${it.vid}?autoplay=1&rel=0" title="${tr(it.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
     stage.append(d);
+  } else if (it.type === 'model') {
+    // Visor 3D (<model-viewer>): se carga la librería solo la primera vez que se abre un modelo
+    const d = document.createElement('div');
+    d.className = 'lb-model';
+    const mv = document.createElement('model-viewer');
+    const attrs = { src: it.src, alt: tr(it.title), 'camera-controls': '', 'auto-rotate': '', 'interaction-prompt': 'auto',
+      'touch-action': 'none', 'shadow-intensity': '1', 'shadow-softness': '1', exposure: '1', 'environment-image': 'neutral' };
+    if (it.poster) { attrs.poster = it.poster; attrs.reveal = 'auto'; }
+    if (it.ar) { attrs.ar = ''; attrs['ar-modes'] = 'webxr scene-viewer quick-look'; }
+    Object.entries(attrs).forEach(([k, v]) => mv.setAttribute(k, v));
+    d.append(mv);
+    // Arrastrar/rotar el modelo no debe cambiar de elemento ni cerrar el visor
+    ['pointerdown', 'pointerup', 'click'].forEach(ev => d.addEventListener(ev, e => e.stopPropagation()));
+    d.addEventListener('keydown', e => { if (e.key.startsWith('Arrow')) e.stopPropagation(); });
+    stage.append(d);
+    loadMV().catch(() => { d.textContent = T('error3d'); d.classList.add('lb-model-err'); });
   } else if (it.type === 'ba') {
     // Slider antes/después: la imagen "antes" se recorta con clip-path según la posición de la barra
     const d = document.createElement('div');
@@ -218,6 +249,14 @@ function showLB() {
   $('#lbDesc').textContent = tr(it.desc);
   $$('.lb-nav').forEach(b => b.hidden = shown.length < 2);
 }
+let mvReady = null;
+const loadMV = () => mvReady || (mvReady = import(CONFIG.MODEL_VIEWER_URL).catch(e => { mvReady = null; throw e; }));
+// Precarga la librería al pasar el ratón por encima de un modelo
+bento.addEventListener('pointerover', e => {
+  const f = e.target.closest('.item');
+  if (f && shown[+f.dataset.i] && shown[+f.dataset.i].type === 'model') loadMV().catch(() => {});
+}, { passive: true });
+
 function openLB(i) {
   cur = i; showLB();
   lb.classList.add('open');
@@ -257,7 +296,7 @@ function setLang(l) {
   $$('.lang-menu button').forEach(b => b.classList.toggle('on', b.dataset.lang === l));
   $('#burger').textContent = T($('#menu').classList.contains('open') ? 'close' : 'menu');
   renderFilters();
-  if (all.length) { $$('.item img', bento).forEach((im, i) => { im.alt = tr(shown[i].title); }); $('#empty').textContent = T('empty'); }
+  if (all.length) { $$('.item', bento).forEach((f, i) => { const im = f.querySelector('img'); if (im) im.alt = tr(shown[i].title); }); $('#empty').textContent = T('empty'); }
   if (lb.classList.contains('open')) { $('#lbTitle').textContent = tr(shown[cur].title); $('#lbDesc').textContent = tr(shown[cur].desc); }
 }
 $('#langBtn').addEventListener('click', e => { e.stopPropagation(); const o = $('#lang').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', o); });
@@ -440,11 +479,12 @@ async function boot() {
 
   $('#empty').hidden = false; $('#empty').textContent = T('loading');
   try {
-    const [imgs, vids] = await Promise.all([loadImages(), loadVideos()]);
+    const [imgs, vids, mods] = await Promise.all([loadImages(), loadVideos(), loadModels()]);
     all = imgs;
-    // Los vídeos con "position" (1 = primero) se insertan en esa posición; el resto, al final
-    vids.filter(v => v.pos).sort((a, b) => a.pos - b.pos).forEach(v => all.splice(Math.min(v.pos - 1, all.length), 0, v));
-    all.push(...vids.filter(v => !v.pos));
+    // Vídeos y modelos 3D con "position" (1 = primero) se insertan en esa posición; el resto, al final
+    const extra = [...vids, ...mods];
+    extra.filter(v => v.pos).sort((a, b) => a.pos - b.pos).forEach(v => all.splice(Math.min(v.pos - 1, all.length), 0, v));
+    all.push(...extra.filter(v => !v.pos));
     renderGallery();
   } catch (err) {
     console.error(err);
