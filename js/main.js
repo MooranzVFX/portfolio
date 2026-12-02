@@ -10,6 +10,7 @@ const CONFIG = {
   NAME: 'Álvaro Mora',           // ← tu nombre / marca
   VIDEOS_JSON: 'videos.json',    // ← lista de vídeos de YouTube
   MODELS_JSON: 'models.json',    // ← lista de modelos 3D (.glb) para el visor 3D
+  MODEL_THUMB_CACHE: 1,          // ← súbelo (2, 3…) si cambias un .glb sin cambiarle el nombre, para regenerar su miniatura automática
   MODEL_VIEWER_URL: 'https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js', // se carga solo al abrir el primer modelo
   ABOUT_PHOTO: 'img/alvaro.png', // ← foto de "Sobre mí" (ruta local o URL de Cloudinary)
   CATEGORIES: [                  // ← filtros: id "all" muestra todo; "images" y "videos" filtran por tipo
@@ -80,6 +81,9 @@ const tr = v => (v && typeof v === 'object') ? (v[lang] || v.es || '') : (v || '
 /* ---------- 5. DATOS: Cloudinary + YouTube ---------- */
 const cloudUrl = (r, w) => `https://res.cloudinary.com/${CONFIG.CLOUD_NAME}/image/upload/f_auto,q_auto,c_limit,w_${w}/v${r.version}/${r.public_id}.${r.format}`;
 
+// Miniatura de un modelo 3D alojada en Cloudinary (por public_id, con tamaño y formato optimizados)
+const cloudPublic = (id, w) => `https://res.cloudinary.com/${CONFIG.CLOUD_NAME}/image/upload/f_auto,q_auto,c_limit,w_${w}/${id}`;
+
 // Une pares nombre_before + nombre_after (o _antes / _despues) en una sola entrada de tipo "ba"
 function pairBeforeAfter(list) {
   const re = /^(.*?)[_-](before|antes|after|despues)(?:_[a-z0-9]{6})?$/i;
@@ -132,14 +136,16 @@ async function loadVideos() {
   } catch (err) { return []; }
 }
 
-// Modelos 3D: models.json = [{ "src": "models/casco.glb", "poster": "img/casco.jpg", "title": {...}, "desc": {...} }]
+const thumbMem = {};   // miniaturas 3D generadas en esta sesión (src → dataURL)
+
+// Modelos 3D: models.json = [{ "src": "models/casco.glb", "cloud": "modelos/casco_poster" (public_id de Cloudinary) o "poster": "img/casco.jpg" (ruta/URL), "title": {...}, "desc": {...} }]
 async function loadModels() {
   try {
     const list = await (await fetch(CONFIG.MODELS_JSON)).json();
     return list.filter(e => e && e.src).map((e, n) => ({
-      type: 'model', cat: 'models', w: e.w || 4, h: e.h || 3, id: 'model-' + n, src: e.src, poster: e.poster || '', ar: !!e.ar, pos: e.position,
+      type: 'model', cat: 'models', w: e.w || 4, h: e.h || 3, id: 'model-' + n, src: e.src, poster: e.cloud ? cloudPublic(e.cloud, 1600) : (e.poster || ''), ar: !!e.ar, pos: e.position,
       title: e.title || { es: 'Modelo 3D', en: '3D model' }, desc: e.desc || '',
-      thumb: () => e.poster || '' }));
+      thumb: w => e.cloud ? cloudPublic(e.cloud, w) : (e.poster || thumbMem[e.src] || '') }));
   } catch (err) { return []; }
 }
 
@@ -162,6 +168,66 @@ function renderGallery() {
   }).join('');
   layout();
   revealTiles();
+  autoThumbs();
+}
+
+/* ---- Miniaturas automáticas de modelos 3D (sin "cloud" ni "poster") ----
+   Se renderiza el modelo fuera de pantalla con <model-viewer>, se captura con toBlob() y se guarda
+   en localStorage: la primera visita genera la imagen; las siguientes la reutilizan al instante. */
+const thumbKey = it => `thumb3d:${CONFIG.MODEL_THUMB_CACHE}:${it.src}:${it.w}x${it.h}`;
+let thumbIO = null, thumbQ = Promise.resolve();
+
+function renderModelThumb(it) {
+  return loadMV().then(() => new Promise((resolve, reject) => {
+    const W = 640, H = Math.round(W * it.h / it.w);
+    const mv = document.createElement('model-viewer');
+    Object.entries({ src: it.src, loading: 'eager', 'environment-image': 'neutral', 'shadow-intensity': '1', exposure: '1' }).forEach(([k, v]) => mv.setAttribute(k, v));
+    // Invisible pero dentro de la ventana: así el navegador sí lo renderiza
+    mv.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;opacity:0;pointer-events:none;z-index:-1`;
+    const timer = setTimeout(() => { mv.remove(); reject(new Error('timeout')); }, 45000);
+    mv.addEventListener('error', () => { clearTimeout(timer); mv.remove(); reject(new Error('load')); }, { once: true });
+    mv.addEventListener('load', async () => {
+      try {
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));   // deja que pinte un fotograma
+        const blob = await mv.toBlob({ mimeType: 'image/webp', qualityArgument: .85 });
+        const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+        resolve(url);
+      } catch (err) { reject(err); }
+      finally { clearTimeout(timer); mv.remove(); }
+    }, { once: true });
+    document.body.append(mv);
+  }));
+}
+
+async function makeThumb({ f, it }) {
+  let url = thumbMem[it.src];
+  if (!url) { try { url = localStorage.getItem(thumbKey(it)); } catch (e) {} }
+  if (!url) {
+    url = await renderModelThumb(it);
+    try { localStorage.setItem(thumbKey(it), url); } catch (e) {}   // si no cabe, no pasa nada
+  }
+  thumbMem[it.src] = url;
+  const ph = f.querySelector('.ph3d');
+  if (ph) {
+    const im = new Image();
+    im.src = url; im.alt = tr(it.title); im.decoding = 'async';
+    ph.replaceWith(im);
+    f.querySelector('.tile').classList.add('t3d');
+  }
+}
+
+// Genera las miniaturas de una en una, y solo cuando la tarjeta está cerca de la pantalla
+function autoThumbs() {
+  thumbIO && thumbIO.disconnect();
+  const pend = $$('.item', bento).map((f, i) => ({ f, it: shown[i] })).filter(x => x.it.type === 'model' && !x.it.thumb(1));
+  if (!pend.length) return;
+  thumbIO = new IntersectionObserver(entries => entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    thumbIO.unobserve(en.target);
+    const x = pend.find(p => p.f === en.target);
+    if (x) thumbQ = thumbQ.then(() => makeThumb(x)).catch(err => console.warn('Miniatura 3D no generada:', err));
+  }), { rootMargin: '200px' });
+  pend.forEach(p => thumbIO.observe(p.f));
 }
 
 // Filas justificadas: cada fila rellena todo el ancho; todas las fotos mantienen su proporción
@@ -220,7 +286,8 @@ function showLB() {
     const mv = document.createElement('model-viewer');
     const attrs = { src: it.src, alt: tr(it.title), 'camera-controls': '', 'auto-rotate': '', 'interaction-prompt': 'auto',
       'touch-action': 'none', 'shadow-intensity': '1', 'shadow-softness': '1', exposure: '1', 'environment-image': 'neutral' };
-    if (it.poster) { attrs.poster = it.poster; attrs.reveal = 'auto'; }
+    const poster = it.poster || thumbMem[it.src];
+    if (poster) { attrs.poster = poster; attrs.reveal = 'auto'; }
     if (it.ar) { attrs.ar = ''; attrs['ar-modes'] = 'webxr scene-viewer quick-look'; }
     Object.entries(attrs).forEach(([k, v]) => mv.setAttribute(k, v));
     d.append(mv);
