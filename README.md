@@ -10,7 +10,9 @@ index.html
 css/style.css
 js/main.js
 videos.json
-img/alvaro.jpg   ← tu foto de "Sobre mí" (opcional)
+models.json
+img/alvaro.jpg
+models/
 ```
 
 ## 1. Configurar
