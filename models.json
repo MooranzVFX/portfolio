@@ -1,7 +1,7 @@
 [
   {
   "src": "models/CabinaTLF.glb",
-  "title": { "es": "Cabina de teléfono", "en": "Phonebooth" }
+  "title": { "es": "Cabina de teléfono", "en": "Phonebooth" },
   "desc": { "es": "Arrastra para rotar · rueda o pellizco para hacer zoom", "en": "Drag to rotate · scroll or pinch to zoom" }
   }
 ]
